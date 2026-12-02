@@ -1230,6 +1230,12 @@
         text-align: right;
         font-size: 16px;
       }
+      .network-length input:not([data-manual]) {
+        color: #8a939c;
+      }
+      .network-length input[data-manual] {
+        color: #000;
+      }
 
       .field-invalid {
         border: 2px solid #dc3545 !important;
@@ -5197,6 +5203,30 @@
           const networkId = String(network.networkId);
           return `<div class="network-choice"><label class="network-main"><input type="checkbox" class="netChoice" value="${esc(networkId)}" data-network-id="${esc(networkId)}"><span class="swatch" style="background:${color(network.status)}"></span><span><b>${esc(networkDisplayName(network))}</b></span></label><label class="network-length">L: <input type="number" class="netLength" data-network-id="${esc(networkId)}" min="0.01" step="0.01" inputmode="decimal" placeholder="0" disabled> m</label></div>`;
         }
+        function tramoDistance() {
+          const a = latlng(get($("start").value) || {}),
+            b = latlng(get($("end").value) || {});
+          if (!a || !b) return "";
+          const rad = Math.PI / 180,
+            dLat = (b[0] - a[0]) * rad,
+            dLon = (b[1] - a[1]) * rad,
+            h =
+              Math.sin(dLat / 2) ** 2 +
+              Math.cos(a[0] * rad) *
+                Math.cos(b[0] * rad) *
+                Math.sin(dLon / 2) ** 2,
+            meters = 12742000 * Math.asin(Math.sqrt(h));
+          return Number.isFinite(meters) && meters >= 0.01
+            ? meters.toFixed(2)
+            : "";
+        }
+        function fillCalculatedLengths() {
+          const distance = tramoDistance();
+          document.querySelectorAll(".netLength").forEach((input) => {
+            if (input.disabled || input.dataset.manual) return;
+            input.value = distance;
+          });
+        }
         function showNetworks() {
           if (hasInvalidNetworkIds()) {
             $("networkInfo").innerHTML =
@@ -5235,11 +5265,20 @@
                   .closest(".network-choice")
                   ?.querySelector(".netLength");
                 input.disabled = !box.checked;
-                if (!box.checked) input.value = "";
-                else input.focus();
+                if (!box.checked) {
+                  input.value = "";
+                  delete input.dataset.manual;
+                } else {
+                  input.value = tramoDistance();
+                  input.focus();
+                }
               }),
           );
+          document.querySelectorAll(".netLength").forEach((input) =>
+            input.addEventListener("input", () => (input.dataset.manual = "1")),
+          );
         }
+        $("end").onchange = fillCalculatedLengths;
         $("start").onchange = () => {
           refreshEndOptions();
           showNetworks();
