@@ -2278,19 +2278,20 @@
           }
           let point = null;
           if (edit >= 0 && points[edit]) {
-            point = points[edit];
-            const storedPair = point.elements.filter(
+            const editedPoint = points[edit];
+            const storedPair = editedPoint.elements.filter(
               (element) =>
                 element.type === "Transformador" &&
                 element.details?.pairId === pairId,
             );
-            if (storedPair.length !== 2) {
+            if (storedPair.length !== 0 && storedPair.length !== 2) {
               tell(
                 "No se pudo actualizar la pareja guardada de transformadores.",
                 true,
               );
               return;
             }
+            if (storedPair.length === 2) point = editedPoint;
           }
           pairedRows.forEach((elementRow) => elementRow.remove());
           updateElementsHeading();
@@ -5922,6 +5923,37 @@
         $("newDxfImport").onclick = createProjectFromDxfImport;
         function exportDxfFile() {
           const exportName = safeFileName(projectName);
+          let nextHandle = 0x100;
+          const handle = () => (nextHandle++).toString(16).toUpperCase(),
+            lineTypeTable = handle(),
+            layerTable = handle(),
+            styleTable = handle(),
+            blockTable = handle(),
+            modelSpace = handle(),
+            paperSpace = handle(),
+            rootDictionary = handle(),
+            groupDictionary = handle(),
+            plotStyleDictionary = handle(),
+            normalPlotStyle = handle();
+          const bounds = points.reduce(
+            (b, point) => {
+              const [x, y] = xy(point);
+              return {
+                minX: Math.min(b.minX, x),
+                minY: Math.min(b.minY, y),
+                maxX: Math.max(b.maxX, x),
+                maxY: Math.max(b.maxY, y),
+              };
+            },
+            { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity },
+          );
+          const viewX = points.length ? (bounds.minX + bounds.maxX) / 2 : 0,
+            viewY = points.length ? (bounds.minY + bounds.maxY) / 2 : 0,
+            viewSize = points.length
+              ? (Math.max(bounds.maxX - bounds.minX, bounds.maxY - bounds.minY) + 80) * 1.5
+              : 100;
+          const entityHeader = (type, layer, entityColor) =>
+            `0\n${type}\n5\n${handle()}\n330\n${modelSpace}\n100\nAcDbEntity\n8\n${layer}\n62\n${entityColor}\n`;
           const hasGeo =
             points.some((point) =>
               point.elements.some(
@@ -5932,17 +5964,49 @@
               tramo.networks.some((network) => normalizeStatus(network.status) === "geo"),
             );
           let d =
-            `0\nSECTION\n2\nHEADER\n0\nENDSEC\n0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLTYPE\n70\n2\n0\nLTYPE\n2\nCONTINUOUS\n70\n0\n3\nSolid line\n72\n65\n73\n0\n40\n0.0\n0\nLTYPE\n2\nDASHED\n70\n0\n3\nDashed line\n72\n65\n73\n2\n40\n4.0\n49\n1.0\n74\n0\n49\n-3.0\n74\n0\n0\nENDTAB\n0\nTABLE\n2\nLAYER\n70\n${hasGeo ? 5 : 4}\n`;
+            `0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLTYPE\n5\n${lineTypeTable}\n330\n0\n100\nAcDbSymbolTable\n70\n4\n`;
           [
+            ["BYBLOCK", ""],
+            ["BYLAYER", ""],
+            ["CONTINUOUS", "Solid line"],
+          ].forEach(([name, description]) => {
+            d += `0\nLTYPE\n5\n${handle()}\n330\n${lineTypeTable}\n100\nAcDbSymbolTableRecord\n100\nAcDbLinetypeTableRecord\n2\n${name}\n70\n0\n3\n${description}\n72\n65\n73\n0\n40\n0.0\n`;
+          });
+          d += `0\nLTYPE\n5\n${handle()}\n330\n${lineTypeTable}\n100\nAcDbSymbolTableRecord\n100\nAcDbLinetypeTableRecord\n2\nDASHED\n70\n0\n3\nDashed line\n72\n65\n73\n2\n40\n4.0\n49\n1.0\n74\n0\n49\n-3.0\n74\n0\n0\nENDTAB\n0\nTABLE\n2\nLAYER\n5\n${layerTable}\n330\n0\n100\nAcDbSymbolTable\n70\n${hasGeo ? 6 : 5}\n`;
+          [
+            ["0", 7],
             ["PUNTOS", 7],
             ["NUEVO", 3],
             ["REPOSICION", 1],
             ["INTERVENIDO", 7],
             ...(hasGeo ? [["GEO", 30]] : []),
           ].forEach((x) => {
-            d += `0\nLAYER\n2\n${x[0]}\n70\n0\n62\n${x[1]}\n6\nCONTINUOUS\n`;
+            d += `0\nLAYER\n5\n${handle()}\n330\n${layerTable}\n100\nAcDbSymbolTableRecord\n100\nAcDbLayerTableRecord\n2\n${x[0]}\n70\n0\n62\n${x[1]}\n6\nCONTINUOUS\n370\n-3\n390\n${normalPlotStyle}\n`;
           });
-          d += "0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n";
+          d += `0\nENDTAB\n0\nTABLE\n2\nSTYLE\n5\n${styleTable}\n330\n0\n100\nAcDbSymbolTable\n70\n1\n0\nSTYLE\n5\n${handle()}\n330\n${styleTable}\n100\nAcDbSymbolTableRecord\n100\nAcDbTextStyleTableRecord\n2\nSTANDARD\n70\n0\n40\n0.0\n41\n1.0\n50\n0.0\n71\n0\n42\n2.5\n3\ntxt\n4\n\n0\nENDTAB\n0\nTABLE\n2\nBLOCK_RECORD\n5\n${blockTable}\n330\n0\n100\nAcDbSymbolTable\n70\n2\n`;
+          [
+            ["*Model_Space", modelSpace],
+            ["*Paper_Space", paperSpace],
+          ].forEach(([name, record]) => {
+            d += `0\nBLOCK_RECORD\n5\n${record}\n330\n${blockTable}\n100\nAcDbSymbolTableRecord\n100\nAcDbBlockTableRecord\n2\n${name}\n`;
+          });
+          d += "0\nENDTAB\n";
+          const viewportTable = handle();
+          d += `0\nTABLE\n2\nVPORT\n5\n${viewportTable}\n330\n0\n100\nAcDbSymbolTable\n70\n1\n0\nVPORT\n5\n${handle()}\n330\n${viewportTable}\n100\nAcDbSymbolTableRecord\n100\nAcDbViewportTableRecord\n2\n*Active\n70\n0\n10\n0.0\n20\n0.0\n11\n1.0\n21\n1.0\n12\n${viewX}\n22\n${viewY}\n13\n0.0\n23\n0.0\n14\n0.5\n24\n0.5\n15\n0.5\n25\n0.5\n16\n0.0\n26\n0.0\n36\n1.0\n17\n0.0\n27\n0.0\n37\n0.0\n40\n${viewSize}\n41\n1.0\n42\n50.0\n43\n0.0\n44\n0.0\n50\n0.0\n51\n0.0\n71\n0\n72\n1000\n73\n1\n74\n3\n75\n0\n76\n0\n77\n0\n78\n0\n281\n0\n65\n0\n146\n0.0\n0\nENDTAB\n`;
+          ["VIEW", "UCS", "DIMSTYLE"].forEach((name) => {
+            d += `0\nTABLE\n2\n${name}\n5\n${handle()}\n330\n0\n100\nAcDbSymbolTable\n70\n0\n`;
+            if (name === "DIMSTYLE") d += "100\nAcDbDimStyleTable\n";
+            d += "0\nENDTAB\n";
+          });
+          const appIdTable = handle();
+          d += `0\nTABLE\n2\nAPPID\n5\n${appIdTable}\n330\n0\n100\nAcDbSymbolTable\n70\n1\n0\nAPPID\n5\n${handle()}\n330\n${appIdTable}\n100\nAcDbSymbolTableRecord\n100\nAcDbRegAppTableRecord\n2\nACAD\n70\n0\n0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nBLOCKS\n`;
+          [
+            ["*Model_Space", modelSpace],
+            ["*Paper_Space", paperSpace],
+          ].forEach(([name, record]) => {
+            d += `0\nBLOCK\n5\n${handle()}\n330\n${record}\n100\nAcDbEntity\n8\n0\n100\nAcDbBlockBegin\n2\n${name}\n70\n0\n10\n0.0\n20\n0.0\n30\n0.0\n3\n${name}\n1\n\n0\nENDBLK\n5\n${handle()}\n330\n${record}\n100\nAcDbEntity\n8\n0\n100\nAcDbBlockEnd\n`;
+          });
+          d += "0\nENDSEC\n0\nSECTION\n2\nENTITIES\n";
           points.forEach((p) => {
             const [x, y] = xy(p),
               r = 1.2,
@@ -5953,18 +6017,19 @@
             for (let k = 0; k < 24; k++) {
               let a = (2 * Math.PI * k) / 24,
                 b = (2 * Math.PI * (k + 1)) / 24;
-              d += `0\nSOLID\n8\n0\n62\n7\n10\n${x}\n20\n${y}\n11\n${x + r0 * Math.cos(a)}\n21\n${y + r0 * Math.sin(a)}\n12\n${x + r0 * Math.cos(b)}\n22\n${y + r0 * Math.sin(b)}\n13\n${x + r0 * Math.cos(b)}\n23\n${y + r0 * Math.sin(b)}\n`;
+              d += entityHeader("SOLID", "0", 7) + `100\nAcDbTrace\n10\n${x}\n20\n${y}\n30\n0.0\n11\n${x + r0 * Math.cos(a)}\n21\n${y + r0 * Math.sin(a)}\n31\n0.0\n12\n${x + r0 * Math.cos(b)}\n22\n${y + r0 * Math.sin(b)}\n32\n0.0\n13\n${x + r0 * Math.cos(b)}\n23\n${y + r0 * Math.sin(b)}\n33\n0.0\n`;
             }
-            d += `0\nCIRCLE\n8\n0\n62\n7\n10\n${x}\n20\n${y}\n40\n${r0}\n`;
+            d += entityHeader("CIRCLE", "0", 7) + `100\nAcDbCircle\n10\n${x}\n20\n${y}\n30\n0.0\n40\n${r0}\n`;
             for (let k = 0; k < 24; k++) {
               let a = (2 * Math.PI * k) / 24,
                 b = (2 * Math.PI * (k + 1)) / 24;
-              d += `0\nSOLID\n8\n${layer}\n62\n${col}\n10\n${x}\n20\n${y}\n11\n${x + r * Math.cos(a)}\n21\n${y + r * Math.sin(a)}\n12\n${x + r * Math.cos(b)}\n22\n${y + r * Math.sin(b)}\n13\n${x + r * Math.cos(b)}\n23\n${y + r * Math.sin(b)}\n`;
+              d += entityHeader("SOLID", layer, col) + `100\nAcDbTrace\n10\n${x}\n20\n${y}\n30\n0.0\n11\n${x + r * Math.cos(a)}\n21\n${y + r * Math.sin(a)}\n31\n0.0\n12\n${x + r * Math.cos(b)}\n22\n${y + r * Math.sin(b)}\n32\n0.0\n13\n${x + r * Math.cos(b)}\n23\n${y + r * Math.sin(b)}\n33\n0.0\n`;
             }
             const textX = x,
               identifierY = y - r - 1.8,
               centeredText = (textLayer, textColor, textY, height, text) =>
-                `0\nTEXT\n8\n${textLayer}\n62\n${textColor}\n10\n${textX}\n20\n${textY}\n40\n${height}\n1\n${text}\n72\n1\n73\n0\n11\n${textX}\n21\n${textY}\n`;
+                entityHeader("TEXT", textLayer, textColor) +
+                `100\nAcDbText\n10\n${textX}\n20\n${textY}\n30\n0.0\n40\n${height}\n1\n${text}\n72\n1\n11\n${textX}\n21\n${textY}\n31\n0.0\n100\nAcDbText\n73\n0\n`;
             d += centeredText(layer, col, identifierY, 1.5, p.number);
             let textLineIndex = 0;
             p.elements.forEach((e) => {
@@ -6006,11 +6071,11 @@
                 y2 = A[1] + uy * fan + ny * o,
                 x3 = B[0] - ux * fan + nx * o,
                 y3 = B[1] - uy * fan + ny * o;
-              d += `0\nLWPOLYLINE\n8\n${la}\n62\n${ac}\n6\n${lt}\n48\n${lts}\n370\n30\n90\n4\n70\n0\n10\n${A[0]}\n20\n${A[1]}\n10\n${x2}\n20\n${y2}\n10\n${x3}\n20\n${y3}\n10\n${B[0]}\n20\n${B[1]}\n`;
+              d += entityHeader("LWPOLYLINE", la, ac) + `6\n${lt}\n48\n${lts}\n370\n30\n100\nAcDbPolyline\n90\n4\n70\n0\n10\n${A[0]}\n20\n${A[1]}\n10\n${x2}\n20\n${y2}\n10\n${x3}\n20\n${y3}\n10\n${B[0]}\n20\n${B[1]}\n`;
             });
           });
-          d += "0\nENDSEC\n0\nEOF\n";
-          d = d.replace("0\nEOF\n", encodeDxfMetadata() + "0\nEOF\n");
+          d += `0\nENDSEC\n0\nSECTION\n2\nOBJECTS\n0\nDICTIONARY\n5\n${rootDictionary}\n330\n0\n100\nAcDbDictionary\n281\n1\n3\nACAD_GROUP\n350\n${groupDictionary}\n3\nACAD_PLOTSTYLENAME\n350\n${plotStyleDictionary}\n0\nDICTIONARY\n5\n${groupDictionary}\n330\n${rootDictionary}\n100\nAcDbDictionary\n281\n1\n0\nACDBDICTIONARYWDFLT\n5\n${plotStyleDictionary}\n330\n${rootDictionary}\n100\nAcDbDictionary\n281\n1\n3\nNormal\n350\n${normalPlotStyle}\n100\nAcDbDictionaryWithDefault\n340\n${normalPlotStyle}\n0\nACDBPLACEHOLDER\n5\n${normalPlotStyle}\n330\n${plotStyleDictionary}\n0\nENDSEC\n` + encodeDxfMetadata() + "0\nEOF\n";
+          d = `0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$HANDSEED\n5\n${handle()}\n0\nENDSEC\n` + d;
           download(d, exportName + ".dxf", "application/dxf");
         };
         $("csv").onclick = () => {
