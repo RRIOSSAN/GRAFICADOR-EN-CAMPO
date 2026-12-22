@@ -13,10 +13,20 @@ $html = [System.IO.File]::ReadAllText((Join-Path $origen "index.html")).Replace(
 $sw = [System.IO.File]::ReadAllText((Join-Path $origen "sw.js")).Replace("`r`n", "`n")
 $manifest = [System.IO.File]::ReadAllText((Join-Path $origen "manifest.json")).Replace("`r`n", "`n")
 
-$html = Reemplazar-Unico $html "<head>" "<head>`n    <style>body { visibility: hidden; }</style>"
+$html = Reemplazar-Unico $html '    <script src="./clave-principal.js"></script>' ''
 $scriptLeaflet = '    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>'
 $html = Reemplazar-Unico $html $scriptLeaflet "    <script src=`"./acceso.js`"></script>`n$scriptLeaflet"
-$inicio = "      (() => {`n        `"use strict`";"
+$inicio = @'
+      (async () => {
+        "use strict";
+        if (typeof window.autorizarPrincipal !== "function") {
+          document.body.replaceChildren("No se pudo cargar el control de acceso.");
+          document.body.style.visibility = "visible";
+          return;
+        }
+        if (!(await window.autorizarPrincipal())) return;
+'@
+$inicio = $inicio.Replace("`r`n", "`n")
 $bloqueo = @'
       (() => {
         "use strict";
@@ -54,8 +64,9 @@ if (-not $versionCache.Success) {
 $cacheEspejo = 'const CACHE = "replanteo-espejo-' + $versionCache.Groups["version"].Value + '";'
 $sw = Reemplazar-Unico $sw $versionCache.Value $cacheEspejo
 $sw = Reemplazar-Unico $sw 'const CACHE_PREFIX = "replanteo-pwa-capas-";' 'const CACHE_PREFIX = "replanteo-espejo-";'
+$sw = Reemplazar-Unico $sw "  `"./clave-principal.js`",`n" ""
 $sw = Reemplazar-Unico $sw '  "./index.html",' "  `"./index.html`",`n  `"./acceso.js`","
-$fetch = "  event.respondWith(`n    fetch(event.request)`n"
+$fetch = "  event.respondWith(`n    fetch(event.request, url.pathname.endsWith(`"/clave-principal.js`") ? { cache: `"no-store`" } : {})`n"
 $fetchEspejo = "  event.respondWith(`n    fetch(event.request, url.pathname.endsWith(`"/acceso.js`") ? { cache: `"no-store`" } : {})`n"
 $sw = Reemplazar-Unico $sw $fetch $fetchEspejo
 $manifest = Reemplazar-Unico $manifest '"name": "APP de Levantamiento"' '"name": "APP de Levantamiento - Cuadrilla"'

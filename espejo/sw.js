@@ -1,4 +1,4 @@
-const CACHE = "replanteo-espejo-9";
+const CACHE = "replanteo-espejo-10";
 const CACHE_PREFIX = "replanteo-espejo-";
 const APP_SHELL = [
   "./",

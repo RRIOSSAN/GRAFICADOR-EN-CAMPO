@@ -27,3 +27,5 @@ MAPA DE REGISTRO: despliegue o contraiga «Coordenadas y mapa» para mostrar u o
 IMPORTANTE: abrir index.html como archivo local no activa correctamente el Service Worker. Use HTTPS para instalar la PWA.
 
 COPIA PARA CUADRILLA: el encabezado de la app original incluye botones QR separados para la original y la copia. Las instrucciones para actualizarla y habilitarla o bloquearla están en espejo\LEEME.txt.
+
+CLAVE DE LA APP PRINCIPAL: antes de publicar, ejecuta en PowerShell .\configurar-clave.ps1 y escribe la clave dos veces sin compartirla. Luego confirma y publica todos los cambios. La clave se solicita por sesión del navegador y no afecta a la copia de cuadrilla. Sin configurarla, la app principal no abre. Para cambiarla, ejecuta el comando nuevamente y publica el archivo modificado. El navegador conserva el último estado para uso sin conexión, por lo que un cambio puede tardar en llegar. Esta protección es solo una barrera básica: el código y la huella de la clave son públicos y pueden modificarse o ignorarse; use una clave única que no sirva para otras cuentas.

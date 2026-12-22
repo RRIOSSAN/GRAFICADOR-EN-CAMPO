@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="es">
   <head>
+    <style>body { visibility: hidden; }</style>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#0f5132" />
@@ -2095,9 +2096,16 @@
     <script src="https://unpkg.com/jszip@3.10.1/dist/jszip.min.js"></script>
     <script src="https://unpkg.com/@tmcw/togeojson@6.0.1/dist/togeojson.umd.js"></script>
     <script src="./dxf-referencia.js"></script>
+    <script src="./clave-principal.js"></script>
     <script>
-      (() => {
+      (async () => {
         "use strict";
+        if (typeof window.autorizarPrincipal !== "function") {
+          document.body.replaceChildren("No se pudo cargar el control de acceso.");
+          document.body.style.visibility = "visible";
+          return;
+        }
+        if (!(await window.autorizarPrincipal())) return;
         const $ = (x) => document.getElementById(x),
           projectsKey = "replanteo_projects",
           activeProjectKey = "replanteo_active_project";

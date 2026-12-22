@@ -1,8 +1,9 @@
-const CACHE = "replanteo-pwa-capas-9";
+const CACHE = "replanteo-pwa-capas-10";
 const CACHE_PREFIX = "replanteo-pwa-capas-";
 const APP_SHELL = [
   "./",
   "./index.html",
+  "./clave-principal.js",
   "./dxf-referencia.js",
   "./dxf-referencia-worker.js",
   "./manifest.json",
@@ -74,7 +75,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   event.respondWith(
-    fetch(event.request)
+    fetch(event.request, url.pathname.endsWith("/clave-principal.js") ? { cache: "no-store" } : {})
       .then((response) => {
         const copy = response.clone();
         caches.open(CACHE).then((cache) => cache.put(event.request, copy));
