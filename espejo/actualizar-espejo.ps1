@@ -65,7 +65,7 @@ $utf8 = [System.Text.UTF8Encoding]::new($false)
 [System.IO.File]::WriteAllText((Join-Path $PSScriptRoot "index.html"), $html, $utf8)
 [System.IO.File]::WriteAllText((Join-Path $PSScriptRoot "sw.js"), $sw, $utf8)
 [System.IO.File]::WriteAllText((Join-Path $PSScriptRoot "manifest.json"), $manifest, $utf8)
-foreach ($archivo in @("apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-192.png", "icon-maskable-512.png")) {
+foreach ($archivo in @("dxf-referencia.js", "dxf-referencia-worker.js", "apple-touch-icon.png", "icon-192.png", "icon-512.png", "icon-maskable-192.png", "icon-maskable-512.png")) {
   Copy-Item -LiteralPath (Join-Path $origen $archivo) -Destination (Join-Path $PSScriptRoot $archivo) -Force
 }
 Write-Host "Copia actualizada. El estado de acceso no se ha modificado."

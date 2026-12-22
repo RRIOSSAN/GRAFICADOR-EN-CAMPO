@@ -657,6 +657,15 @@
         overflow-wrap: anywhere;
       }
 
+      .dxf-controls {
+        margin-top: 12px;
+      }
+
+      .dxf-reference-text {
+        position: absolute;
+        pointer-events: none;
+      }
+
       .kmz-file-row {
         display: flex;
         align-items: center;
@@ -1919,7 +1928,7 @@
       <section id="prev" class="view">
         <div class="card">
           <details class="kmz-reference">
-            <summary>Herramientas KMZ</summary>
+            <summary>Herramientas</summary>
             <div class="layer-controls kmz-controls">
               <button type="button" id="loadKmz" class="primary">
                 Cargar KMZ
@@ -1935,6 +1944,19 @@
               Ningún archivo KMZ cargado.
             </p>
             <div id="kmzFiles"></div>
+            <div class="layer-controls dxf-controls">
+              <button type="button" id="loadDxfReference" class="blue">
+                Cargar DXF
+              </button>
+              <button type="button" id="cancelDxfReferenceLoad" class="secondary hidden">
+                Cancelar carga
+              </button>
+            </div>
+            <input id="dxfReferenceFile" type="file" accept=".dxf" class="hidden" />
+            <p id="dxfReferenceStatus" class="helper" role="status" aria-live="polite">
+              Ningún archivo DXF cargado.
+            </p>
+            <div id="dxfReferenceFiles"></div>
           </details>
           <div id="map"></div>
           <div id="mapMode" class="map-mode">
@@ -2074,6 +2096,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script src="https://unpkg.com/jszip@3.10.1/dist/jszip.min.js"></script>
     <script src="https://unpkg.com/@tmcw/togeojson@6.0.1/dist/togeojson.umd.js"></script>
+    <script src="./dxf-referencia.js"></script>
     <script>
       (() => {
         "use strict";
@@ -2123,6 +2146,9 @@
           miniKmzLayer = null,
           kmzFiles = [],
           kmzLoadId = 0,
+          dxfReference = null,
+          dxfReferenceLoadId = 0,
+          dxfReferenceCancel = null,
           mini,
           mapLayers = [],
           mapType = "satellite",
@@ -2673,6 +2699,7 @@
         }
         function loadProject(index) {
           clearKmzLayer();
+          clearDxfReference();
           activeProjectIndex = index;
           const current = projects[activeProjectIndex];
           points = current.points || [];
@@ -3710,22 +3737,23 @@
         function addMapTypeControl(mapInstance) {
           const satelliteLayer = L.tileLayer(
             "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-            { maxZoom: 19, attribution: "Imagery © Esri" },
+            { maxZoom: 23, maxNativeZoom: 19, attribution: "Imagery © Esri" },
           );
           const streetLayer = L.tileLayer(
             "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
             {
-              maxZoom: 19,
+              maxZoom: 23,
+              maxNativeZoom: 19,
               attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
             },
           );
           const transportationLabelsLayer = L.tileLayer(
             "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
-            { maxZoom: 19, attribution: "Transportation labels © Esri" },
+            { maxZoom: 23, maxNativeZoom: 19, attribution: "Transportation labels © Esri" },
           );
           const placeLabelsLayer = L.tileLayer(
             "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
-            { maxZoom: 19, attribution: "Place labels © Esri" },
+            { maxZoom: 23, maxNativeZoom: 19, attribution: "Place labels © Esri" },
           );
           const layers = {
             satellite: [satelliteLayer],
@@ -3834,18 +3862,19 @@
 
         function initMini() {
           if (mini) return;
-          mini = L.map("gpsMiniMap").setView(
+          mini = L.map("gpsMiniMap", { maxZoom: 23 }).setView(
             [7.89, -72.5],
             18,
           );
           addMapTypeControl(mini);
-          addMapLayerControls(mini, [{
-            id: "toggleMiniKmz",
-            text: "KMZ",
-            onClick: toggleKmzVisibility,
-          }]);
+          addMapLayerControls(mini, [
+            { id: "toggleMiniKmz", text: "KMZ", onClick: toggleKmzVisibility },
+            { id: "toggleMiniDxf", text: "DXF", onClick: toggleDxfReference },
+          ]);
           if (miniKmzLayer) miniKmzLayer.addTo(mini);
+          if (dxfReference?.visible) dxfReference.miniLayer.addTo(mini);
           updateKmzVisibilityControl();
+          updateDxfReferenceControl();
         }
 
         function invalidateMiniMap() {
@@ -4599,7 +4628,7 @@
               : 0;
         }
         function initMap() {
-          map = L.map("map").setView([7.89, -72.5], 13);
+          map = L.map("map", { maxZoom: 23 }).setView([7.89, -72.5], 13);
           map.createPane("linesPane");
           map.getPane("linesPane").classList.add("leaflet-lines-pane");
           map.createPane("pointsPane");
@@ -4609,9 +4638,11 @@
           addMapTypeControl(map);
           addMapLayerControls(map, [
             { id: "toggleMapKmz", text: "KMZ", onClick: toggleKmzVisibility },
+            { id: "toggleMapDxf", text: "DXF", onClick: toggleDxfReference },
             { id: "toggleSurveyLayer", text: "Replanteo", onClick: toggleSurveyVisibility },
           ]);
           updateKmzVisibilityControl();
+          updateDxfReferenceControl();
           const mapNavigationControl = L.control({
             position: "bottomright",
           });
@@ -5056,6 +5087,278 @@
           $("loadKmz").disabled = false;
           if (errors.length) $("kmzStatus").textContent = errors.join(" · ");
           else updateKmzStatus();
+        });
+        function updateDxfReferenceControl() {
+          [$("toggleMapDxf"), $("toggleMiniDxf")].forEach((button) => {
+            if (!button) return;
+            button.disabled = !dxfReference;
+            const label = `DXF: ${dxfReference ? dxfReference.visible ? "Visible" : "Oculto" : "No cargado"}`;
+            button.title = label;
+            button.setAttribute("aria-label", label);
+            button.setAttribute("aria-pressed", String(Boolean(dxfReference?.visible)));
+          });
+        }
+        function setDxfReferenceVisible(visible) {
+          if (!dxfReference || dxfReference.visible === visible) return;
+          if (visible) {
+            dxfReference.layer.addTo(map);
+            if (mini) dxfReference.miniLayer.addTo(mini);
+          } else {
+            map.removeLayer(dxfReference.layer);
+            if (mini) mini.removeLayer(dxfReference.miniLayer);
+          }
+          dxfReference.visible = visible;
+          updateDxfReferenceControl();
+          renderDxfReference();
+        }
+        function toggleDxfReference() {
+          if (dxfReference) setDxfReferenceVisible(!dxfReference.visible);
+        }
+        function renderDxfReference() {
+          const list = $("dxfReferenceFiles");
+          list.replaceChildren();
+          if (!dxfReference) return;
+          const row = document.createElement("div"),
+            info = document.createElement("span"),
+            visibility = document.createElement("button"),
+            remove = document.createElement("button");
+          row.className = "kmz-file-row";
+          info.className = "helper";
+          info.textContent = `Archivo cargado: ${dxfReference.name}`;
+          visibility.type = "button";
+          visibility.className = "secondary";
+          visibility.textContent = dxfReference.visible ? "Ocultar" : "Mostrar";
+          visibility.setAttribute("aria-label", `${visibility.textContent} DXF: ${dxfReference.name}`);
+          visibility.onclick = toggleDxfReference;
+          remove.type = "button";
+          remove.className = "danger";
+          remove.textContent = "🗑";
+          remove.setAttribute("aria-label", `Eliminar DXF: ${dxfReference.name}`);
+          remove.onclick = clearDxfReference;
+          row.append(info, visibility, remove);
+          list.appendChild(row);
+        }
+        function clearDxfReference() {
+          dxfReferenceLoadId++;
+          if (dxfReferenceCancel) dxfReferenceCancel();
+          if (dxfReference) {
+            if (map) map.removeLayer(dxfReference.layer);
+            if (mini) mini.removeLayer(dxfReference.miniLayer);
+          }
+          dxfReference = null;
+          $("dxfReferenceFile").value = "";
+          $("loadDxfReference").disabled = false;
+          $("cancelDxfReferenceLoad").classList.add("hidden");
+          $("dxfReferenceStatus").textContent = "Ningún archivo DXF cargado.";
+          renderDxfReference();
+          updateDxfReferenceControl();
+        }
+        function createDxfReferenceLayer(data) {
+          const layer = L.featureGroup();
+          const cssColor = (color) => `#${color.toString(16).padStart(6, "0")}`,
+            groups = new Map(),
+            renderer = L.canvas();
+          data.paths.forEach((path, index) => {
+            const color = data.pathColors[index];
+            if (!groups.has(color)) groups.set(color, []);
+            groups.get(color).push(path);
+          });
+          groups.forEach((paths, color) => {
+            const red = (color >> 16) & 255,
+              green = (color >> 8) & 255,
+              blue = color & 255,
+              light = (red * 299 + green * 587 + blue * 114) / 1000 > 160;
+            L.polyline(paths, {
+              color: light ? "#000000" : "#ffffff",
+              weight: 4, opacity: 0.75, interactive: false, renderer,
+            }).addTo(layer);
+          });
+          groups.forEach((paths, color) =>
+            L.polyline(paths, {
+              color: cssColor(color), weight: 2, interactive: false, renderer,
+            }).addTo(layer),
+          );
+          if (data.labels.length) {
+            const TextLayer = L.Layer.extend({
+              onAdd(mapInstance) {
+                this.canvas = L.DomUtil.create("canvas", "dxf-reference-text leaflet-zoom-animated");
+                mapInstance.getPanes().overlayPane.appendChild(this.canvas);
+                mapInstance.on("moveend zoomend resize", this.redraw, this);
+                this.redraw();
+              },
+              onRemove(mapInstance) {
+                mapInstance.off("moveend zoomend resize", this.redraw, this);
+                L.DomUtil.remove(this.canvas);
+              },
+              getBounds() {
+                return L.latLngBounds(data.labels.map((label) => label.position));
+              },
+              redraw() {
+                const mapInstance = this._map, size = mapInstance.getSize(),
+                  scale = Math.min(window.devicePixelRatio || 1, 2),
+                  canvas = this.canvas;
+                canvas.width = Math.round(size.x * scale);
+                canvas.height = Math.round(size.y * scale);
+                canvas.style.width = `${size.x}px`;
+                canvas.style.height = `${size.y}px`;
+                L.DomUtil.setPosition(canvas, mapInstance.containerPointToLayerPoint([0, 0]));
+                const context = canvas.getContext("2d");
+                context.setTransform(scale, 0, 0, scale, 0, 0);
+                data.labels.forEach((label) => {
+                  const position = mapInstance.latLngToContainerPoint(label.position);
+                  if (position.x < -1000 || position.y < -1000 ||
+                      position.x > size.x + 1000 || position.y > size.y + 1000) return;
+                  const heightPoint = mapInstance.latLngToContainerPoint(label.heightPoint),
+                    directionPoint = mapInstance.latLngToContainerPoint(label.directionPoint),
+                    scaledHeight = position.distanceTo(heightPoint);
+                  if (!Number.isFinite(scaledHeight)) return;
+                  const height = Math.max(9, scaledHeight);
+                  const attachment = label.attachment,
+                    horizontal = attachment ? (attachment - 1) % 3 : label.horizontal,
+                    vertical = attachment ? Math.floor((attachment - 1) / 3) : null,
+                    lines = label.text.split("\n");
+                  context.save();
+                  context.translate(position.x, position.y);
+                  context.rotate(Math.atan2(directionPoint.y - position.y, directionPoint.x - position.x));
+                  context.font = `${height}px Arial, sans-serif`;
+                  context.textAlign = horizontal === 1 ? "center" : horizontal === 2 ? "right" : "left";
+                  context.textBaseline = attachment
+                    ? vertical === 0 ? "top" : vertical === 1 ? "middle" : "bottom"
+                    : label.vertical === 3 ? "top" : label.vertical === 2 ? "middle" : "alphabetic";
+                  context.fillStyle = cssColor(label.color);
+                  context.strokeStyle = "rgba(0,0,0,0.8)";
+                  context.lineWidth = Math.min(2, height / 5);
+                  const firstLine = attachment && vertical === 1 ? -(lines.length - 1) * height * 0.6
+                    : attachment && vertical === 2 ? -(lines.length - 1) * height * 1.2 : 0;
+                  lines.forEach((text, index) => {
+                    const y = firstLine + index * height * 1.2;
+                    if (height >= 6) context.strokeText(text, 0, y);
+                    context.fillText(text, 0, y);
+                  });
+                  context.restore();
+                });
+              },
+            });
+            new TextLayer().addTo(layer);
+          }
+          return layer;
+        }
+        function parseDxfReference(file) {
+          return new Promise((resolve, reject) => {
+            let workerUrl = "./dxf-referencia-worker.js";
+            if (location.protocol === "file:") {
+              const source = `
+                importScripts("https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js", "https://unpkg.com/dxf-parser@1.1.2/dist/dxf-parser.js");
+                self.convertirDxfReferencia = ${window.convertirDxfReferencia.toString()};
+                self.leerArchivoDxfReferencia = ${window.leerArchivoDxfReferencia.toString()};
+                self.onmessage = async (event) => {
+                  try {
+                    proj4.defs("EPSG:3116", event.data.projection);
+                    self.postMessage({ data: await self.leerArchivoDxfReferencia(event.data.file) });
+                  } catch (error) {
+                    self.postMessage({ error: error.message });
+                  }
+                };`;
+              workerUrl = URL.createObjectURL(new Blob([source], { type: "application/javascript" }));
+            }
+            let worker;
+            try {
+              worker = new Worker(workerUrl);
+            } catch (error) {
+              if (location.protocol === "file:") URL.revokeObjectURL(workerUrl);
+              reject(error);
+              return;
+            }
+            const finish = () => {
+              worker.terminate();
+              if (location.protocol === "file:") URL.revokeObjectURL(workerUrl);
+              if (dxfReferenceCancel === cancel) dxfReferenceCancel = null;
+            };
+            const cancel = () => {
+              finish();
+              reject(new Error("Carga DXF cancelada."));
+            };
+            dxfReferenceCancel = cancel;
+            worker.onmessage = (event) => {
+              finish();
+              if (event.data.error) reject(new Error(event.data.error));
+              else resolve(event.data.data);
+            };
+            worker.onerror = (error) => {
+              finish();
+              reject(new Error(`No se pudo iniciar el lector DXF: ${error.message}`));
+            };
+            try {
+              worker.postMessage({ file, projection: proj4.defs("EPSG:3116") });
+            } catch (error) {
+              finish();
+              reject(error);
+            }
+          });
+        }
+        $("loadDxfReference").onclick = () => $("dxfReferenceFile").click();
+        $("cancelDxfReferenceLoad").onclick = () => {
+          if (!dxfReferenceCancel) return;
+          dxfReferenceLoadId++;
+          dxfReferenceCancel();
+          $("loadDxfReference").disabled = false;
+          $("cancelDxfReferenceLoad").classList.add("hidden");
+          $("dxfReferenceStatus").textContent = "Carga DXF cancelada.";
+        };
+        $("dxfReferenceFile").addEventListener("change", async (event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (!file) return;
+          const loadId = ++dxfReferenceLoadId;
+          $("loadDxfReference").disabled = true;
+          $("cancelDxfReferenceLoad").classList.remove("hidden");
+          $("dxfReferenceStatus").textContent = `Cargando: ${file.name}…`;
+          try {
+            if (!/\.dxf$/i.test(file.name)) throw new Error("Seleccione un archivo DXF.");
+            if (file.size > 50 * 1024 * 1024)
+              throw new Error("El archivo supera el límite de 50 MB para proteger el celular.");
+            if (!window.convertirDxfReferencia || !window.leerArchivoDxfReferencia)
+              throw new Error("No se pudo cargar el lector DXF. Conéctese a internet y vuelva a abrir la aplicación.");
+            const data = await parseDxfReference(file);
+            if (loadId !== dxfReferenceLoadId) return;
+            const
+              layer = createDxfReferenceLayer(data),
+              miniLayer = createDxfReferenceLayer(data);
+            if (!layer.getBounds().isValid()) throw new Error("El DXF no tiene coordenadas válidas.");
+            try {
+              layer.addTo(map);
+              if (mini) miniLayer.addTo(mini);
+              map.fitBounds(layer.getBounds(), { padding: [25, 25], maxZoom: 18 });
+            } catch (error) {
+              map.removeLayer(layer);
+              if (mini) mini.removeLayer(miniLayer);
+              throw error;
+            }
+            if (dxfReference) {
+              map.removeLayer(dxfReference.layer);
+              if (mini) mini.removeLayer(dxfReference.miniLayer);
+            }
+            dxfReference = { name: file.name, layer, miniLayer, visible: true };
+            renderDxfReference();
+            updateDxfReferenceControl();
+            const warnings = [];
+            if (data.unsupported.length)
+              warnings.push(`No se muestran: ${data.unsupported.slice(0, 8).join(", ")}${data.unsupported.length > 8 ? " y otros" : ""}.`);
+            if (data.outsideColombia)
+              warnings.push("Las coordenadas quedan fuera de Colombia; revise que el plano esté en EPSG:3116.");
+            $("dxfReferenceStatus").textContent = warnings.length
+              ? `DXF cargado parcialmente. ${warnings.join(" ")}`
+              : "DXF cargado como referencia en MAGNA-SIRGAS (EPSG:3116).";
+          } catch (error) {
+            if (loadId !== dxfReferenceLoadId) return;
+            console.error("No se pudo cargar el DXF de referencia.", error);
+            $("dxfReferenceStatus").textContent = `No se pudo cargar ${file.name}: ${error.message}`;
+          } finally {
+            if (loadId === dxfReferenceLoadId) {
+              $("loadDxfReference").disabled = false;
+              $("cancelDxfReferenceLoad").classList.add("hidden");
+            }
+          }
         });
         function nets(p) {
           return (
@@ -5887,6 +6190,7 @@
         function applyDxfImport(mode) {
           if (!pendingDxfImport) return;
           clearKmzLayer();
+          clearDxfReference();
           const imported = pendingDxfImport.project;
           let skippedPoints = 0;
           if (mode === "replace") {

@@ -1,18 +1,36 @@
-const CACHE = "replanteo-espejo-5";
+const CACHE = "replanteo-espejo-9";
 const CACHE_PREFIX = "replanteo-espejo-";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./acceso.js",
+  "./dxf-referencia.js",
+  "./dxf-referencia-worker.js",
   "./manifest.json",
   "./icon-192.png",
   "./icon-512.png",
+];
+const OFFLINE_LIBRARIES = [
+  "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css",
+  "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js",
+  "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js",
+  "https://unpkg.com/jszip@3.10.1/dist/jszip.min.js",
+  "https://unpkg.com/@tmcw/togeojson@6.0.1/dist/togeojson.umd.js",
+  "https://unpkg.com/dxf-parser@1.1.2/dist/dxf-parser.js",
 ];
 self.addEventListener("install", (event) =>
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(APP_SHELL))
+      .then(async (cache) => {
+        await cache.addAll(APP_SHELL);
+        await Promise.all(OFFLINE_LIBRARIES.map((url) =>
+          cache.add(url).catch((error) =>
+            console.error(`No se pudo guardar la biblioteca para uso sin conexión: ${url}`, error),
+          ),
+        ));
+      })
       .then(() => self.skipWaiting()),
   ),
 );
