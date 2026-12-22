@@ -8,6 +8,11 @@ Para bloquearla:
 2. Guarda, confirma el cambio en Git y haz push.
 
 Para habilitarla de nuevo, cambia false por true y publica el cambio.
+La copia también vence en la fecha indicada por APP_ESPEJO_VENCE en acceso.js,
+con hora de Colombia (UTC-05:00). Al abrirla o recargarla desde ese instante
+queda bloqueada. Para ampliar el plazo, modifica esa fecha, confirma y haz push.
+Debe conservarse el formato AAAA-MM-DDTHH:MM:SS-05:00. Una fecha inválida
+bloquea la copia. La verificación depende del reloj del dispositivo.
 La copia recibe el cambio al conectarse y actualizarse. Sin conexión puede
 seguir usando el último estado guardado. No es una protección infalible.
 El enlace original continúa público y no se bloquea.

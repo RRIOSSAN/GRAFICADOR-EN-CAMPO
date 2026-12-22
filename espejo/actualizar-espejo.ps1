@@ -20,13 +20,19 @@ $inicio = "      (() => {`n        `"use strict`";"
 $bloqueo = @'
       (() => {
         "use strict";
-        if (window.APP_ESPEJO_HABILITADA !== true) {
+        const vencimiento = window.APP_ESPEJO_VENCE;
+        const formatoValido = typeof vencimiento === "string" &&
+          /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}-05:00$/.test(vencimiento);
+        const fechaLimite = formatoValido ? Date.parse(vencimiento) : NaN;
+        const fechaValida = Number.isFinite(fechaLimite) &&
+          new Date(fechaLimite - 5 * 60 * 60 * 1000).toISOString().slice(0, 19) === vencimiento.slice(0, 19);
+        if (window.APP_ESPEJO_HABILITADA !== true || !fechaValida || Date.now() >= fechaLimite) {
           const mensaje = document.createElement("main");
           mensaje.style.cssText = "max-width:560px;margin:15vh auto;padding:24px;text-align:center;font-family:Arial,sans-serif";
           const titulo = document.createElement("h1");
           titulo.textContent = "Acceso no disponible";
           const detalle = document.createElement("p");
-          detalle.textContent = "Esta versi\u00f3n est\u00e1 deshabilitada o no se pudo cargar su estado de acceso.";
+          detalle.textContent = "Esta versi\u00f3n est\u00e1 deshabilitada, vencida o no se pudo cargar su estado de acceso.";
           mensaje.append(titulo, detalle);
           document.body.replaceChildren(mensaje);
           document.body.style.visibility = "visible";
