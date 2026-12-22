@@ -1,4 +1,5 @@
-const CACHE = "replanteo-pwa-capas-4";
+const CACHE = "replanteo-pwa-capas-5";
+const CACHE_PREFIX = "replanteo-pwa-capas-";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -20,7 +21,9 @@ self.addEventListener("activate", (event) =>
       .keys()
       .then((keys) =>
         Promise.all(
-          keys.filter((key) => key !== CACHE).map((key) => caches.delete(key)),
+          keys
+            .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE)
+            .map((key) => caches.delete(key)),
         ),
       )
       .then(() => self.clients.claim()),
@@ -36,6 +39,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   if (event.request.mode === "navigate") {
+    const scopePath = new URL("./", self.location.href).pathname;
+    if (
+      url.origin !== self.location.origin ||
+      (url.pathname !== scopePath && url.pathname !== `${scopePath}index.html`)
+    ) return;
     event.respondWith(
       fetch(event.request, { cache: "no-store" })
         .then((response) => {

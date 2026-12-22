@@ -19,3 +19,5 @@ KMZ: cargue uno o varios archivos .kmz como referencias temporales. Pulse los el
 MAPA DE REGISTRO: despliegue o contraiga «Coordenadas y mapa» para mostrar u ocultar los controles y el mapa; la sección se abre al iniciar un registro. El KMZ cargado también aparece en el mapa de coordenadas. El botón KMZ de la esquina inferior izquierda controla los archivos en ambos mapas: azul indica visible y blanco, oculto. El botón de pantalla completa amplía el mapa y mantiene disponibles los controles de ajuste de coordenadas.
 
 IMPORTANTE: abrir index.html como archivo local no activa correctamente el Service Worker. Use HTTPS para instalar la PWA.
+
+COPIA PARA CUADRILLA: el encabezado de la app original incluye botones QR separados para la original y la copia. Las instrucciones para actualizarla y habilitarla o bloquearla están en espejo\LEEME.txt.

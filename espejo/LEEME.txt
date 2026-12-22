@@ -1,0 +1,24 @@
+COPIA PARA CUADRILLA
+
+El botón QR de cuadrilla de la app original abre esta copia. Para instalarla, la cuadrilla debe
+abrir su enlace con internet y usar la opción Instalar del navegador.
+
+Para bloquearla:
+1. Abre acceso.js y cambia true por false.
+2. Guarda, confirma el cambio en Git y haz push.
+
+Para habilitarla de nuevo, cambia false por true y publica el cambio.
+La copia recibe el cambio al conectarse y actualizarse. Sin conexión puede
+seguir usando el último estado guardado. No es una protección infalible.
+El enlace original continúa público y no se bloquea.
+
+Cuando modifiques la app original, actualiza la copia antes del commit:
+  powershell -ExecutionPolicy Bypass -File .\espejo\actualizar-espejo.ps1
+Después revisa y confirma los archivos actualizados. Este comando no inicia
+ningún servidor ni cambia acceso.js. No hagas cambios manuales en la copia
+de index.html o sw.js: se regeneran a partir de la app original.
+
+La copia utiliza claves de almacenamiento distintas a las de la original.
+Las dos versiones no comparten automáticamente los proyectos del dispositivo.
+Antes de probar ambas en un dispositivo que ya tenía instalada la app original,
+abre primero la original con internet para que actualice su sistema offline.

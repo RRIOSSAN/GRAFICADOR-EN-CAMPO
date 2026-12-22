@@ -66,6 +66,31 @@
         font-size: 13px;
       }
 
+      .share-app-buttons {
+        display: flex;
+        flex: 0 0 auto;
+        gap: 6px;
+      }
+
+      @media (max-width: 420px) {
+        .header-main {
+          gap: 6px;
+        }
+
+        header h1 {
+          font-size: 14px;
+        }
+
+        .share-app-button {
+          padding: 5px;
+          font-size: 12px;
+        }
+
+        .share-app-buttons {
+          gap: 4px;
+        }
+      }
+
       header p {
         font-size: 12px;
         margin: 3px 0 0;
@@ -1285,6 +1310,10 @@
         text-align: center;
       }
 
+      .version-espejo .share-original {
+        display: none;
+      }
+
       .share-qr {
         display: flex;
         justify-content: center;
@@ -1752,9 +1781,14 @@
     <header>
       <div class="header-main">
         <h1>APP de Levantamiento</h1>
-        <button type="button" id="shareApp" class="share-app-button">
-          📱 QR
-        </button>
+        <div class="share-app-buttons">
+          <button type="button" id="shareApp" class="share-app-button share-original" aria-label="QR de la aplicación original" title="QR de la aplicación original">
+            📱 QR
+          </button>
+          <button type="button" id="shareMirror" class="share-app-button" aria-label="QR de la aplicación para cuadrilla" title="QR de la aplicación para cuadrilla">
+            👷 QR
+          </button>
+        </div>
       </div>
       <p>Registro de apoyos, redes y exportación DXF</p>
     </header>
@@ -2086,12 +2120,17 @@
           pendingTransformerPairDelete = null;
         const APP_ACCESS_URL =
           "https://rriossan.github.io/GRAFICADOR-EN-CAMPO/";
+        const MIRROR_ACCESS_URL = `${APP_ACCESS_URL}espejo/`;
+        let currentShareUrl = APP_ACCESS_URL;
         const APP_VERSION = $("appVersion").dataset.version;
         $("appVersion").textContent = APP_VERSION;
-        function openShareAppModal() {
-          const qrContainer = $("shareQr"),
-            status = $("shareAppStatus");
-          $("shareAppUrl").textContent = APP_ACCESS_URL;
+        function openShareAppModal(url, title) {
+          const status = $("shareAppStatus"),
+            qrContainer = $("shareQr");
+          currentShareUrl = url;
+          $("shareAppTitle").textContent = title;
+          $("shareAppUrl").textContent = url;
+          $("shareAppUrl").classList.add("hidden");
           status.textContent = "";
           qrContainer.replaceChildren();
           if (!window.QRCode) {
@@ -2100,7 +2139,7 @@
           } else {
             try {
               new window.QRCode(qrContainer, {
-                text: APP_ACCESS_URL,
+                text: url,
                 width: 300,
                 height: 300,
                 colorDark: "#0f172a",
@@ -2131,12 +2170,13 @@
             input.remove();
           }
         }
-        async function copyAppUrl() {
+        async function copyAppUrl(url) {
           const status = $("shareAppStatus");
+          $("shareAppUrl").textContent = url;
           let clipboardError = null;
           try {
             if (navigator.clipboard?.writeText) {
-              await navigator.clipboard.writeText(APP_ACCESS_URL);
+              await navigator.clipboard.writeText(url);
               status.textContent = "Enlace copiado.";
               return;
             }
@@ -2144,7 +2184,7 @@
             clipboardError = error;
           }
           try {
-            if (copyTextWithFallback(APP_ACCESS_URL)) {
+            if (copyTextWithFallback(url)) {
               status.textContent = "Enlace copiado.";
               return;
             }
@@ -2156,11 +2196,17 @@
               "No se pudo copiar el enlace con el portapapeles.",
               clipboardError,
             );
+          $("shareAppUrl").classList.remove("hidden");
           status.textContent =
             "No se pudo copiar. Seleccione y copie la URL manualmente.";
         }
-        $("shareApp").addEventListener("click", openShareAppModal);
-        $("copyAppLink").addEventListener("click", copyAppUrl);
+        $("shareApp").addEventListener("click", () =>
+          openShareAppModal(APP_ACCESS_URL, "Aplicación original"),
+        );
+        $("shareMirror").addEventListener("click", () =>
+          openShareAppModal(MIRROR_ACCESS_URL, "Aplicación para cuadrilla"),
+        );
+        $("copyAppLink").addEventListener("click", () => copyAppUrl(currentShareUrl));
         $("closeShareApp").addEventListener("click", closeShareAppModal);
         $("shareAppModal").addEventListener("click", (event) => {
           if (event.target === $("shareAppModal")) closeShareAppModal();
